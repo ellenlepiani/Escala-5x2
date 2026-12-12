@@ -10,7 +10,7 @@ export function Cabecalho() {
   const caminho = usePathname();
   return (
     <header
-      className="sticky top-0 z-10 text-white shadow"
+      className="sticky top-0 z-10 text-white shadow print:hidden"
       style={{ background: "var(--cor-principal)" }}
     >
       <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">

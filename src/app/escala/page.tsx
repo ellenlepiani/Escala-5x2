@@ -13,8 +13,13 @@ import {
   paraData,
   rotuloDia,
   somarDias,
+  somarMeses,
 } from "@/lib/datas";
 import { AvisoErro, AvisoSemVariaveis, textoDoErro } from "@/components/AvisoBanco";
+import { EscalaImpressao } from "@/components/EscalaImpressao";
+
+// Escalas buscadas para exportar (de hoje até daqui a 3 meses)
+type DadosImpressao = { inicio: string; fim: string; escalas: Escala[] };
 
 // Célula aberta para escolher quem trabalha
 type CelulaAberta = { data: string; turno: Turno };
@@ -42,6 +47,8 @@ export default function TelaEscala() {
   const [celula, setCelula] = useState<CelulaAberta | null>(null);
   // escolhas que estão sendo salvas agora (evita toque duplo)
   const [salvando, setSalvando] = useState<Set<string>>(new Set());
+  const [exportando, setExportando] = useState(false);
+  const [impressao, setImpressao] = useState<DadosImpressao | null>(null);
 
   const semVariaveis = !variaveisConfiguradas();
   const dias = useMemo(() => diasDaSemana(segunda), [segunda]);
@@ -163,6 +170,45 @@ export default function TelaEscala() {
     }
   }
 
+  // Busca a escala de hoje até daqui a 3 meses e abre a impressão (salvar em PDF)
+  async function exportar() {
+    if (exportando) return;
+    setExportando(true);
+    try {
+      const inicio = hojeISO();
+      const fim = somarMeses(inicio, 3);
+      // O banco devolve no máximo 1000 linhas por vez; busca em partes
+      const TAMANHO = 1000;
+      const todas: Escala[] = [];
+      for (let desde = 0; ; desde += TAMANHO) {
+        const { data, error } = await supabase()
+          .from("escalas")
+          .select("id, data, turno_id, funcionario_id")
+          .gte("data", inicio)
+          .lte("data", fim)
+          .order("data")
+          .order("id")
+          .range(desde, desde + TAMANHO - 1);
+        if (error) throw error;
+        const parte = (data ?? []) as Escala[];
+        todas.push(...parte);
+        if (parte.length < TAMANHO) break;
+      }
+      setImpressao({ inicio, fim, escalas: todas });
+    } catch (e) {
+      setErro(`Não foi possível exportar. ${textoDoErro(e)}`);
+    } finally {
+      setExportando(false);
+    }
+  }
+
+  // Quando os dados da exportação chegam, abre a janela de impressão
+  useEffect(() => {
+    if (!impressao) return;
+    const espera = window.setTimeout(() => window.print(), 300);
+    return () => window.clearTimeout(espera);
+  }, [impressao]);
+
   // Na janela de escolha: ativos + quem já está escalado (mesmo desativado)
   const opcoesCelula = useMemo(() => {
     if (!celula) return [];
@@ -190,7 +236,8 @@ export default function TelaEscala() {
   const carregando = carregandoBase || carregandoSemana;
 
   return (
-    <div className="space-y-4">
+    <>
+    <div className="space-y-4 print:hidden">
       <h1 className="text-2xl font-bold">Escala da semana</h1>
 
       <div className="cartao flex items-center justify-between gap-2 p-2">
@@ -215,6 +262,17 @@ export default function TelaEscala() {
           ▶
         </button>
       </div>
+
+      {!semVariaveis && turnos.length > 0 && (
+        <button
+          type="button"
+          className="botao-secundario w-full"
+          onClick={exportar}
+          disabled={exportando}
+        >
+          {exportando ? "Preparando…" : "📄 Exportar próximos 3 meses (PDF)"}
+        </button>
+      )}
 
       {semVariaveis && <AvisoSemVariaveis />}
       {erro && <AvisoErro mensagem={erro} />}
@@ -375,5 +433,16 @@ export default function TelaEscala() {
         </div>
       )}
     </div>
+
+    {impressao && (
+      <EscalaImpressao
+        inicio={impressao.inicio}
+        fim={impressao.fim}
+        escalas={impressao.escalas}
+        turnos={turnos}
+        funcionarios={funcionarios}
+      />
+    )}
+    </>
   );
 }

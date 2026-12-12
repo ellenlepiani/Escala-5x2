@@ -37,3 +37,15 @@ body {
 .cartao {
   @apply rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm;
 }
+
+/* Impressão / PDF da escala: folha deitada e fundo branco. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  html,
+  body {
+    background: white;
+  }
+}

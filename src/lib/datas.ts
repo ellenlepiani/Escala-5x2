@@ -50,6 +50,23 @@ export function diasDaSemana(segundaISO: string): string[] {
   return Array.from({ length: 7 }, (_, i) => somarDias(segundaISO, i));
 }
 
+/** Soma meses mantendo o dia (31/01 + 1 mês -> 28/02 ou 29/02). */
+export function somarMeses(iso: string, meses: number): string {
+  const d = paraData(iso);
+  const dia = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + meses);
+  const ultimoDia = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(dia, ultimoDia));
+  return paraISO(d);
+}
+
+/** "20/11/2026" */
+export function dataCompleta(iso: string): string {
+  const [a, m, d] = iso.split("-");
+  return `${d}/${m}/${a}`;
+}
+
 /** "20/11" */
 export function diaMes(iso: string): string {
   const [, m, d] = iso.split("-");
